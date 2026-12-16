@@ -53,13 +53,16 @@ export default async function handler(req, res) {
       };
 
       if (!data) {
+        const initialQuestions = Array.isArray(DEFAULT_EXAM) ? DEFAULT_EXAM.filter(q => !isMnm(q.subject) && !isMnm(q.q)) : [];
+        const initialSubjects = Array.from(new Set(initialQuestions.map(q => q.subject).filter(Boolean)));
         examData = {
           id,
           title: 'Bộ đề trắc nghiệm HUBT',
-          subject: '',
-          subjects: [],
+          subject: initialSubjects[0] || '',
+          subjects: initialSubjects,
+          seededExams: ['tmdt_2026'],
           updatedAt: new Date().toISOString(),
-          questions: Array.isArray(DEFAULT_EXAM) ? DEFAULT_EXAM.filter(q => !isMnm(q.subject) && !isMnm(q.q)) : [],
+          questions: initialQuestions,
         };
         try { await redis.set(redisKey, JSON.stringify(examData)); } catch (_) {}
       } else {
@@ -78,7 +81,22 @@ export default async function handler(req, res) {
           cleanedSubjects = Array.from(new Set(cleanedQuestions.map(q => q.subject).filter(Boolean)));
         }
 
-        const hasChanged = cleanedQuestions.length !== currentQuestions.length ||
+        // Tự động gộp các bộ đề mặc định mới (nếu chưa seed vào Redis)
+        const seededExams = Array.isArray(examData.seededExams) ? examData.seededExams : [];
+        let seededNow = false;
+        if (!seededExams.includes('tmdt_2026') && Array.isArray(DEFAULT_EXAM) && DEFAULT_EXAM.length > 0) {
+          const existingSubjects = new Set(cleanedQuestions.map(q => q.subject).filter(Boolean));
+          const newQuestions = DEFAULT_EXAM.filter(q => q.subject && !existingSubjects.has(q.subject));
+          if (newQuestions.length > 0) {
+            cleanedQuestions = [...cleanedQuestions, ...newQuestions];
+            cleanedSubjects = Array.from(new Set(cleanedQuestions.map(q => q.subject).filter(Boolean)));
+          }
+          examData.seededExams = [...seededExams, 'tmdt_2026'];
+          seededNow = true;
+        }
+
+        const hasChanged = seededNow ||
+                           cleanedQuestions.length !== currentQuestions.length ||
                            (examData.subjects && cleanedSubjects.length !== examData.subjects.length) ||
                            isKtm(examData.title) || isKtm(examData.subject) ||
                            isMnm(examData.title) || isMnm(examData.subject);
