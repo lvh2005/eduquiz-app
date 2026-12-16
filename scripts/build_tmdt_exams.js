@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const PDF_PATH = 'C:/Users/LEVUHA/Downloads/[EduQuiz]_Cơ_sở_công_nghệ_của_thương_mại_điện_tử.pdf';
+const JAVA_PDF_PATH = 'C:/Users/LEVUHA/Downloads/[EduQuiz]_Công_nghệ_Java_cho_thiết_bị_phi_máy_tính.pdf';
 const MD_PATH = 'C:/Users/LEVUHA/Downloads/onthi_TMDT_165.md';
 
 const SUBJECT_PDF = 'Cơ sở công nghệ của thương mại điện tử (140 câu)';
+const SUBJECT_JAVA = 'Công nghệ Java cho thiết bị phi máy tính (170 câu)';
 const SUBJECT_MD = 'Tổng hợp đề ôn TMDT (165 câu)';
 
 function cleanVietnamese(text) {
@@ -142,8 +144,11 @@ async function parsePdfExam(filePath, subject) {
     if (/^Nền tảng tạo đề/i.test(clean)) continue;
     if (/^Quét luyện đề/i.test(clean)) continue;
     if (/^s1\.eduquiz\.vn/i.test(clean)) continue;
+    if (/^ĐẠI HỌC KINH DOANH/i.test(clean)) continue;
+    if (/^NỘI$/i.test(clean)) continue;
     if (/^KỲ THI KẾT THÚC/i.test(clean)) continue;
     if (/^CƠ SỞ CÔNG NGHỆ/i.test(clean)) continue;
+    if (/^CÔNG NGHỆ JAVA CHO THIẾT BỊ PHI MÁY TÍNH/i.test(clean)) continue;
     if (/^Học phần:/i.test(clean)) continue;
     if (/^Họ và tên sinh viên:/i.test(clean)) continue;
     if (/^Lớp \/ Ngành:/i.test(clean)) continue;
@@ -209,7 +214,7 @@ async function parsePdfExam(filePath, subject) {
     if (lastOptIdx >= 0) {
       current.a[lastOptIdx] += ' ' + line;
     } else {
-      current.q += ' ' + line;
+      current.q += (current.q ? '\n' : '') + line;
     }
   }
 
@@ -220,9 +225,11 @@ async function parsePdfExam(filePath, subject) {
 async function main() {
   const mdQuestions = parseMarkdownExam(MD_PATH, SUBJECT_MD);
   const pdfQuestions = await parsePdfExam(PDF_PATH, SUBJECT_PDF);
+  const javaQuestions = await parsePdfExam(JAVA_PDF_PATH, SUBJECT_JAVA);
 
   console.log(`MD parsed: ${mdQuestions.length} questions`);
   console.log(`PDF parsed: ${pdfQuestions.length} questions`);
+  console.log(`Java PDF parsed: ${javaQuestions.length} questions`);
 
   const validate = (label, list) => {
     const bad = list.filter(q => !q.q || q.a.length < 2 || q.c < 0 || q.c >= q.a.length);
@@ -234,12 +241,12 @@ async function main() {
 
   validate('MD', mdQuestions);
   validate('PDF', pdfQuestions);
+  validate('Java PDF', javaQuestions);
 
-  console.log('Sample PDF Q1:', JSON.stringify(pdfQuestions[0], null, 2));
-  console.log('Sample PDF Q140:', JSON.stringify(pdfQuestions[pdfQuestions.length - 1], null, 2));
-  console.log('Sample MD Q165:', JSON.stringify(mdQuestions[mdQuestions.length - 1], null, 2));
+  console.log('Sample Java Q1:', JSON.stringify(javaQuestions[0], null, 2));
+  console.log('Sample Java Q170:', JSON.stringify(javaQuestions[javaQuestions.length - 1], null, 2));
 
-  const combined = [...pdfQuestions, ...mdQuestions].map((q, idx) => ({
+  const combined = [...pdfQuestions, ...mdQuestions, ...javaQuestions].map((q, idx) => ({
     ...q,
     id: idx + 1,
   }));

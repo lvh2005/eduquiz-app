@@ -60,7 +60,7 @@ export default async function handler(req, res) {
           title: 'Bộ đề trắc nghiệm HUBT',
           subject: initialSubjects[0] || '',
           subjects: initialSubjects,
-          seededExams: ['tmdt_2026'],
+          seededExams: ['tmdt_2026', 'java_2026'],
           updatedAt: new Date().toISOString(),
           questions: initialQuestions,
         };
@@ -84,14 +84,14 @@ export default async function handler(req, res) {
         // Tự động gộp các bộ đề mặc định mới (nếu chưa seed vào Redis)
         const seededExams = Array.isArray(examData.seededExams) ? examData.seededExams : [];
         let seededNow = false;
-        if (!seededExams.includes('tmdt_2026') && Array.isArray(DEFAULT_EXAM) && DEFAULT_EXAM.length > 0) {
+        if ((!seededExams.includes('tmdt_2026') || !seededExams.includes('java_2026')) && Array.isArray(DEFAULT_EXAM) && DEFAULT_EXAM.length > 0) {
           const existingSubjects = new Set(cleanedQuestions.map(q => q.subject).filter(Boolean));
           const newQuestions = DEFAULT_EXAM.filter(q => q.subject && !existingSubjects.has(q.subject));
           if (newQuestions.length > 0) {
             cleanedQuestions = [...cleanedQuestions, ...newQuestions];
             cleanedSubjects = Array.from(new Set(cleanedQuestions.map(q => q.subject).filter(Boolean)));
           }
-          examData.seededExams = [...seededExams, 'tmdt_2026'];
+          examData.seededExams = Array.from(new Set([...seededExams, 'tmdt_2026', 'java_2026']));
           seededNow = true;
         }
 
