@@ -1,9 +1,5 @@
-const loginPanel = document.getElementById('loginPanel');
 const dashboard = document.getElementById('dashboard');
-const loginForm = document.getElementById('loginForm');
-const loginMessage = document.getElementById('loginMessage');
 const dashboardMessage = document.getElementById('dashboardMessage');
-const logoutButton = document.getElementById('logoutButton');
 const sessionList = document.getElementById('sessionList');
 const accessPassEnabled = document.getElementById('accessPassEnabled');
 const accessPassInput = document.getElementById('accessPassInput');
@@ -11,18 +7,12 @@ const saveAccessPassBtn = document.getElementById('saveAccessPassBtn');
 const accessPassMessage = document.getElementById('accessPassMessage');
 let refreshTimer = null;
 
-function showDashboard(isAuthenticated) {
-  loginPanel.hidden = isAuthenticated;
-  dashboard.hidden = !isAuthenticated;
-  logoutButton.hidden = !isAuthenticated;
-  if (isAuthenticated) {
-    refreshStats();
-    loadAccessPassConfig();
-    clearInterval(refreshTimer);
-    refreshTimer = setInterval(refreshStats, 15000);
-  } else {
-    clearInterval(refreshTimer);
-  }
+function initDashboard() {
+  if (dashboard) dashboard.hidden = false;
+  refreshStats();
+  loadAccessPassConfig();
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(refreshStats, 15000);
 }
 
 function renderSessions(sessions) {
@@ -88,7 +78,6 @@ function renderSessions(sessions) {
 async function refreshStats() {
   try {
     const response = await fetch('/api/presence');
-    if (response.status === 401) return showDashboard(false);
     if (!response.ok) throw new Error('Không tải được dữ liệu online.');
     const data = await response.json();
     document.getElementById('onlineCount').textContent = data.count;
@@ -100,33 +89,7 @@ async function refreshStats() {
   }
 }
 
-loginForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  loginMessage.textContent = '';
-  try {
-    const response = await fetch('/api/admin-auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: document.getElementById('adminPassword').value })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Đăng nhập thất bại.');
-    loginForm.reset();
-    showDashboard(true);
-  } catch (error) {
-    loginMessage.textContent = error.message;
-  }
-});
-
-logoutButton.addEventListener('click', async () => {
-  await fetch('/api/admin-auth', { method: 'DELETE' });
-  showDashboard(false);
-});
-
-fetch('/api/admin-auth')
-  .then(response => response.ok ? response.json() : Promise.reject(new Error('Admin chưa được cấu hình trên server.')))
-  .then(result => showDashboard(result.authenticated === true))
-  .catch(error => { loginMessage.textContent = error.message; });
+initDashboard();
 
 async function loadAccessPassConfig() {
   if (!accessPassEnabled || !accessPassInput) return;
@@ -198,4 +161,4 @@ if (saveAccessPassBtn) {
       saveAccessPassBtn.textContent = 'Lưu mật khẩu';
     }
   });
-}
+}

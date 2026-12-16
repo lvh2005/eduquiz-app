@@ -1,5 +1,4 @@
 import { Redis } from '@upstash/redis';
-import { isAdminAuthenticated } from '../lib/admin-auth.js';
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL,
@@ -81,8 +80,6 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
-      if (!isAdminAuthenticated(req)) return res.status(401).json({ error: 'Unauthorized' });
-
       const now = Date.now();
       await redis.zremrangebyscore(PRESENCE_KEY, 0, now - ACTIVE_WINDOW_MS);
       const sessionIds = await redis.zrange(PRESENCE_KEY, 0, -1);

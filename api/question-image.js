@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { put } from '@vercel/blob';
-import { isAdminAuthenticated, isAdminConfigured } from '../lib/admin-auth.js';
 
 export const config = {
   api: {
@@ -19,10 +18,6 @@ const IMAGE_TYPES = {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  if (isAdminConfigured() && !isAdminAuthenticated(req)) {
-    return res.status(401).json({ error: 'Cần đăng nhập admin để tải ảnh lên' });
   }
 
   const token = process.env.BLOB_READ_WRITE_TOKEN;

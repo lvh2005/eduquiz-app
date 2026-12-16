@@ -1,5 +1,4 @@
 import { Redis } from '@upstash/redis';
-import { isAdminAuthenticated } from '../lib/admin-auth.js';
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL,
@@ -28,9 +27,6 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       // Admin lấy cấu hình đầy đủ (bao gồm mật khẩu)
       if (req.query.admin === '1') {
-        if (!isAdminAuthenticated(req)) {
-          return res.status(401).json({ error: 'Chưa đăng nhập quản trị' });
-        }
         let config = await redis.get(ACCESS_CONFIG_KEY).catch(() => null);
         if (typeof config === 'string') {
           try { config = JSON.parse(config); } catch {}
@@ -42,26 +38,14 @@ export default async function handler(req, res) {
         return res.status(200).json(config);
       }
 
-      // Người dùng học sinh / sinh viên: chỉ kiểm tra xem có yêu cầu pass không
-      let config = await redis.get(ACCESS_CONFIG_KEY).catch(() => null);
-      if (typeof config === 'string') {
-        try { config = JSON.parse(config); } catch {}
-      }
-      if (!config) {
-        config = { enabled: true, password: DEFAULT_PASS, updatedAt: new Date().toISOString() };
-        try { await redis.set(ACCESS_CONFIG_KEY, JSON.stringify(config)); } catch (_) {}
-      }
-
-      return res.status(200).json({ required: Boolean(config.enabled) });
+      // Người dùng học sinh / sinh viên: mở tự do, không yêu cầu mật khẩu
+      return res.status(200).json({ required: false });
     }
 
     // 2. POST Request
     if (req.method === 'POST') {
       // A. Admin lưu cấu hình mật khẩu
       if (req.query.action === 'save_config') {
-        if (!isAdminAuthenticated(req)) {
-          return res.status(401).json({ error: 'Chưa đăng nhập quản trị' });
-        }
         const { enabled, password } = req.body || {};
         const isEnabled = Boolean(enabled);
         const pass = String(password || '').trim();
@@ -80,25 +64,8 @@ export default async function handler(req, res) {
         return res.status(200).json({ success: true, config: newConfig });
       }
 
-      // B. Xác thực mật khẩu khi vào học
-      const submittedPassword = String(req.body?.password || '').trim();
-      let config = await redis.get(ACCESS_CONFIG_KEY).catch(() => null);
-      if (typeof config === 'string') {
-        try { config = JSON.parse(config); } catch {}
-      }
-      if (!config) {
-        config = { enabled: true, password: DEFAULT_PASS };
-      }
-
-      if (!config.enabled) {
-        return res.status(200).json({ success: true, required: false });
-      }
-
-      if (submittedPassword && submittedPassword === config.password) {
-        return res.status(200).json({ success: true });
-      } else {
-        return res.status(401).json({ success: false, error: 'Mật khẩu vào học không chính xác' });
-      }
+      // B. Cho phép vào học tự do không cần mật khẩu
+      return res.status(200).json({ success: true, required: false });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
